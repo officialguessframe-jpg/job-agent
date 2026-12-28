@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job Agent - Tushar</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root{--b:#1f3b57;--a:#e8a33d;--bg:#f5f6f8;--line:#dde1e6}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial;background:var(--bg);color:#1c2430}
+header{background:var(--b);color:#fff;padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}nav button{background:none;border:0;color:#cfd9e4;font-size:14px;padding:8px 10px;cursor:pointer;border-bottom:2px solid transparent}
+nav button.on{color:#fff;border-color:var(--a)}main{max-width:1150px;margin:18px auto;padding:0 14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,select,textarea{font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px}textarea{width:100%;min-height:120px}
+button.p{background:var(--b);color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer}button.s{background:#fff;border:1px solid var(--b);color:var(--b);border-radius:6px;padding:8px 12px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#eef2f6}
+.tag{font-size:11px;padding:2px 7px;border-radius:10px;background:#eef2f6}.yes{background:#d7f2df}.likely{background:#fff1d1}
+.muted{color:#6b7684;font-size:13px}.hide{display:none}#cvOut{background:#fff;padding:28px;border:1px solid var(--line)}
+#cvOut h1{margin:0;font-size:24px}#cvOut h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1.5px solid var(--b);color:var(--b);margin:16px 0 6px}
+#cvOut ul{margin:4px 0 0 18px;padding:0}#cvOut li{margin:2px 0}#pdfStage{position:relative;display:inline-block;border:1px solid var(--line)}
+#pdfStage canvas{display:block}.stamp{position:absolute;font:12px Helvetica;color:#000;background:rgba(232,163,61,.18);cursor:move;white-space:nowrap}
+#log{white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;background:#0f1720;color:#b9f6ca;padding:10px;border-radius:6px}
+</style>
+</head>
+<body>
+<header><h1>Job Agent</h1>
+<nav id="tabs"><button data-t="jobs" class="on">Jobs</button><button data-t="search">Live Search</button><button data-t="cv">CV Studio</button><button data-t="form">Form Filler</button><button data-t="tracker">Applied</button><button data-t="settings">Settings</button></nav></header>
+<main>
+
+<!-- JOBS -->
+<section id="jobs">
+ <div class="card row"><b id="upd">Loading...</b><span class="muted" id="cnt"></span><span style="flex:1"></span>
+  <select id="fType"><option value="">All types</option><option value="govt_contract">Govt Contract</option><option value="govt_exam">Govt Exam</option><option value="private_mnc">Private / MNC</option></select>
+  <select id="fElig"><option value="">Yes + Likely</option><option value="yes">Only Yes</option></select>
+  <input id="fQ" placeholder="Search post / org"></div>
+ <div class="card"><table><thead><tr><th>Post / Org</th><th>Type</th><th>Salary</th><th>Last date</th><th>Fit</th><th>Why</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+</section>
+
+<!-- LIVE SEARCH -->
+<section id="search" class="hide"><div class="card">
+ <p class="muted">Searches the web right now with Gemini + Google Search, then checks eligibility against your profile.</p>
+ <div class="row"><select id="sType"><option value="govt_contract">Govt Contract (Delhi)</option><option value="govt_exam">Govt Exams</option><option value="private_mnc">Private / MNC (Delhi NCR)</option></select>
+ <input id="sExtra" style="flex:1" placeholder="Extra words (optional), e.g. walk-in this week, AIIMS, Power BI"><button class="p" id="sGo">Search now</button></div></div>
+ <div class="card"><table><thead><tr><th>Post / Org</th><th>Salary</th><th>Last date</th><th>Fit</th><th>Why</th><th></th></tr></thead><tbody id="stb"></tbody></table><div id="sSrc" class="muted"></div></div>
+</section>
+
+<!-- CV STUDIO -->
+<section id="cv" class="hide">
+ <div class="card"><b>1. Your master CV</b><p class="muted">Upload your CV PDF once. Text is kept only in this browser.</p>
+  <div class="row"><input type="file" id="cvFile" accept="application/pdf"><button class="s" id="cvProfile">Update profile from CV (AI)</button></div>
+  <textarea id="cvText" placeholder="CV text appears here (you can also paste)"></textarea></div>
+ <div class="card"><b>2. Target job</b><textarea id="jd" placeholder="Paste the job notice / description, or click 'Tailor CV' on any job"></textarea>
+  <div class="row"><button class="p" id="tailor">Make tailored CV</button><button class="s" id="polish">Just polish my CV</button><button class="s" id="cover">Cover letter / email</button><span class="muted" id="cvMsg"></span></div></div>
+ <div class="card"><div class="row"><b style="flex:1">3. Result (click text to edit)</b><button class="p" id="cvPdf">Download PDF</button></div><div id="cvOut" contenteditable="true"></div></div>
+</section>
+
+<!-- FORM FILLER -->
+<section id="form" class="hide">
+ <div class="card"><b>Fill any application PDF</b><p class="muted">Fillable PDF: fields fill automatically from your profile. Scanned / flat PDF: AI suggests the values, you click on the page to place each one, then download.</p>
+  <div class="row"><input type="file" id="fFile" accept="application/pdf"><button class="s" id="fAuto">Auto-fill</button>
+  <select id="fVal"></select><input id="fFree" placeholder="or type text to place"><label class="muted"><input type="checkbox" id="fSign"> place signature</label>
+  <input type="file" id="sigFile" accept="image/png,image/jpeg" title="signature image"><button class="s" id="fPrev">&lt;</button><span id="fPg">-</span><button class="s" id="fNext">&gt;</button>
+  <button class="p" id="fSave">Download filled PDF</button></div><p class="muted" id="fMsg"></p></div>
+ <div class="card" style="overflow:auto"><div id="pdfStage"></div></div>
+</section>
+
+<!-- TRACKER -->
+<section id="tracker" class="hide"><div class="card"><table><thead><tr><th>Post / Org</th><th>Last date</th><th>Status</th><th>Note</th><th></th></tr></thead><tbody id="ttb"></tbody></table></div></section>
+
+<!-- SETTINGS -->
+<section id="settings" class="hide">
+ <div class="card"><b>AI keys (stored only in this browser)</b>
+  <div class="row" style="margin-top:8px"><input id="kGem" type="password" placeholder="Gemini API key" style="flex:1"><input id="kGemModel" placeholder="gemini-2.5-flash"></div>
+  <div class="row" style="margin-top:8px"><input id="kGroq" type="password" placeholder="Groq API key (backup)" style="flex:1"><input id="kGroqModel" placeholder="llama-3.3-70b-versatile"></div>
+  <div class="row" style="margin-top:8px"><button class="p" id="kSave">Save</button><button class="s" id="kTest">Test AI</button><span class="muted" id="kMsg"></span></div></div>
+ <div class="card"><b>Profile (JSON)</b><p class="muted">Used for eligibility, CV and forms. Edit and save. Kept only in this browser. For the daily run, paste the same JSON into the GitHub secret <code>PROFILE_JSON</code>.</p>
+  <textarea id="prof" style="min-height:300px;font-family:monospace;font-size:12px"></textarea><div class="row"><button class="p" id="pSave">Save profile</button><span class="muted" id="pMsg"></span></div></div>
+ <div class="card"><b>Log</b><div id="log"></div></div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id), LS=localStorage;
+const log=(...a)=>{$('log').textContent+=new Date().toLocaleTimeString()+'  '+a.join(' ')+'\n'};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LABEL={govt_contract:'Govt Contract',govt_exam:'Govt Exam',private_mnc:'Private / MNC'};
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+function show(t){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+ document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!==t)); if(t==='tracker')renderTracker();}
+
+/* ---------- profile ---------- */
+let PROFILE={};
+async function loadProfile(){ PROFILE=LS.profile?JSON.parse(LS.profile):{}; if(!LS.profile)setTimeout(()=>{show('settings');$('pMsg').textContent='First time: paste your profile JSON here (or upload CV in CV Studio) and Save.'},300);
+ $('prof').value=JSON.stringify(PROFILE,null,2); fillValSelect(); }
+$('pSave').onclick=()=>{try{PROFILE=JSON.parse($('prof').value);LS.profile=JSON.stringify(PROFILE);$('pMsg').textContent='Saved';fillValSelect()}catch(e){$('pMsg').textContent='JSON error: '+e.message}};
+
+/* ---------- AI ---------- */
+$('kGem').value=LS.gem||'';$('kGroq').value=LS.groq||'';$('kGemModel').value=LS.gemModel||'';$('kGroqModel').value=LS.groqModel||'';
+$('kSave').onclick=()=>{LS.gem=$('kGem').value.trim();LS.groq=$('kGroq').value.trim();LS.gemModel=$('kGemModel').value.trim();LS.groqModel=$('kGroqModel').value.trim();$('kMsg').textContent='Saved'};
+$('kTest').onclick=async()=>{$('kMsg').textContent='Testing...';try{const r=await ai('Reply with the single word OK',{json:false});$('kMsg').textContent='AI says: '+r.text.slice(0,40)}catch(e){$('kMsg').textContent='Failed: '+e.message}};
+function parseJSON(t){t=t.replace(/```(json)?/g,'');for(const [o,c] of [['[',']'],['{','}']]){const i=t.indexOf(o),j=t.lastIndexOf(c);if(i>-1&&j>i){try{return JSON.parse(t.slice(i,j+1))}catch{}}}return null}
+async function gemini(prompt,search){
+ if(!LS.gem)throw new Error('Add Gemini key in Settings');
+ const body={contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.2}}; if(search)body.tools=[{google_search:{}}];
+ for(let a=0;a<3;a++){const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${LS.gemModel||'gemini-2.5-flash'}:generateContent?key=${LS.gem}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===429){log('Gemini busy, waiting');await new Promise(z=>setTimeout(z,15000*(a+1)));continue}
+  const j=await r.json(); if(!r.ok)throw new Error(j.error?.message||r.status);
+  const c=j.candidates?.[0]; return {text:(c?.content?.parts||[]).map(p=>p.text||'').join(''),sources:(c?.groundingMetadata?.groundingChunks||[]).map(g=>g.web?.uri).filter(Boolean)}}
+ throw new Error('Gemini rate limit, try in a minute')}
+async function groq(prompt){
+ if(!LS.groq)throw new Error('no Groq key');
+ const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+LS.groq},body:JSON.stringify({model:LS.groqModel||'llama-3.3-70b-versatile',temperature:.2,messages:[{role:'user',content:prompt}]})});
+ const j=await r.json(); if(!r.ok)throw new Error(j.error?.message||r.status); return {text:j.choices[0].message.content,sources:[]}}
+async function ai(prompt,{search=false,json=true}={}){let r;
+ try{r=await gemini(prompt,search)}catch(e){log('Gemini:',e.message);if(search)throw e;r=await groq(prompt)}
+ return json?{data:parseJSON(r.text),sources:r.sources,text:r.text}:r}
+
+/* ---------- jobs list ---------- */
+let JOBS=[];
+async function loadJobs(){try{const d=await (await fetch('jobs.json?'+Date.now())).json();JOBS=d.jobs||[];$('upd').textContent='Updated '+d.updated}catch{$('upd').textContent='No daily data yet (run the GitHub workflow once)'}renderJobs()}
+function row(j,extra=''){return `<td><b>${esc(j.post||j.title)}</b><br><span class="muted">${esc(j.org)}</span></td>${extra}<td>${esc(j.salary)}</td><td>${esc(j.last_date)}</td>
+ <td><span class="tag ${esc(j.eligible)}">${esc(j.eligible)} ${esc(j.score)}</span></td><td class="muted">${esc(j.reason)}<br>${esc(j.how_to_apply)}</td>
+ <td><a href="${esc(j.link)}" target="_blank">Notice</a><br><a href="#" onclick='tailorFor(${JSON.stringify(j).replace(/'/g,"&#39;")});return false'>Tailor CV</a><br><a href="#" onclick='track(${JSON.stringify(j).replace(/'/g,"&#39;")});return false'>Mark applied</a></td>`}
+function renderJobs(){const t=$('fType').value,e=$('fElig').value,q=$('fQ').value.toLowerCase();
+ const L=JOBS.filter(j=>(!t||j.type===t)&&(!e||j.eligible===e)&&(!q||(j.post+' '+j.org+' '+j.title).toLowerCase().includes(q)));
+ $('cnt').textContent=L.length+' openings'; $('tb').innerHTML=L.map(j=>`<tr>${row(j,`<td>${LABEL[j.type]||''}</td>`)}</tr>`).join('')||'<tr><td colspan=7 class="muted">Nothing here yet</td></tr>'}
+['fType','fElig'].forEach(i=>$(i).onchange=renderJobs);$('fQ').oninput=renderJobs;
+
+/* ---------- live search ---------- */
+const Q={govt_contract:'latest contractual / project / young professional / data entry / lab vacancies in Delhi and New Delhi government bodies (ICAR, ICMR, AIIMS, CSIR, Delhi govt hospitals, ministries) published in the last 10 days',
+ govt_exam:'latest Indian government recruitment exam notifications open now for graduates (SSC, UPSC, IBPS, SBI, RBI, DSSSB, RRB, state PSCs)',
+ private_mnc:'latest entry-level data analyst / MIS / junior analyst jobs in Delhi NCR at MNCs and large companies, posted in the last 7 days, from official career pages'};
+$('sGo').onclick=async()=>{const k=$('sType').value;$('stb').innerHTML='<tr><td colspan=6>Searching the web... (30-60 sec)</td></tr>';
+ const p=PROFILE, prompt=`Search the web now for: ${Q[k]} ${$('sExtra').value}. Today is ${new Date().toDateString()}.
+Then judge each opening strictly for this candidate (never assume facts not in the notice): ${JSON.stringify({dob:p.dob,category:p.category,education:p.education,experience:p.experience,skills:p.skills,locations:p.preferred_locations})}
+Only keep openings whose last date is today or later. Reply ONLY with a JSON array (max 15) of {post, org, salary, last_date, eligible:"yes"|"likely"|"no", score:0-100, reason, how_to_apply, link}. Use "" when unknown.`;
+ try{const r=await ai(prompt,{search:true});const L=(r.data||[]).filter(j=>j.eligible!=='no').sort((a,b)=>(b.score||0)-(a.score||0));
+  $('stb').innerHTML=L.map(j=>`<tr>${row(j)}</tr>`).join('')||'<tr><td colspan=6>No eligible results. Try different words.</td></tr>';
+  $('sSrc').innerHTML='Sources: '+r.sources.slice(0,8).map(u=>`<a href="${esc(u)}" target=_blank>link</a>`).join(' ')}catch(e){$('stb').innerHTML=`<tr><td colspan=6>Error: ${esc(e.message)}</td></tr>`}};
+
+/* ---------- CV studio ---------- */
+$('cvText').value=LS.cvText||''; $('cvOut').innerHTML=LS.cvHtml||'';
+async function pdfText(file){const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let t='';for(let i=1;i<=pdf.numPages;i++){const c=await (await pdf.getPage(i)).getTextContent();t+=c.items.map(x=>x.str).join(' ')+'\n'}return t}
+$('cvFile').onchange=async e=>{$('cvText').value=await pdfText(e.target.files[0]);LS.cvText=$('cvText').value};
+$('cvText').onchange=()=>LS.cvText=$('cvText').value;
+$('cvProfile').onclick=async()=>{$('cvMsg').textContent='Reading CV...';try{const r=await ai(`Convert this CV into JSON with keys name, father, dob (YYYY-MM-DD), gender, category, phone, email, address, city, preferred_locations, education[{degree,board,university,school,year,marks,stream}], certifications[], experience[{role,org,from,to,pay,work}], skills[], target_roles[]. Keep existing values from this current profile when the CV does not mention them: ${JSON.stringify(PROFILE)}. Never invent. CV:\n${$('cvText').value}`);
+ if(r.data){PROFILE=r.data;$('prof').value=JSON.stringify(PROFILE,null,2);LS.profile=JSON.stringify(PROFILE);fillValSelect();$('cvMsg').textContent='Profile updated (check Settings)'}else $('cvMsg').textContent='Could not read'}catch(e){$('cvMsg').textContent=e.message}};
+const CV_RULES=`Rules: use ONLY facts from the candidate's CV/profile; never invent employers, dates, numbers, skills or certificates. You may reorder, rephrase, and choose what to highlight. ATS-friendly, one column, strong action verbs, quantify only with numbers already given. Output ONLY clean HTML (no <html>/<body>, no CSS) using: <h1>name</h1><p>contact line</p> then <h2>Section</h2> with <p> and <ul><li>. Sections: Profile Summary (3 lines), Skills, Experience, Education, Certifications, Projects (only if present), Personal Details (only for government jobs: father's name, DOB, category).`;
+async function makeCV(mode){const src=($('cvText').value||'')+'\nPROFILE JSON: '+JSON.stringify(PROFILE);$('cvMsg').textContent='Writing...';
+ const task=mode==='tailor'?`Tailor this CV for the job below. Put the most relevant skills/experience first and mirror the job's keywords where truthful.\nJOB:\n${$('jd').value}`:'Polish this CV into a professional one-page CV.';
+ try{const r=await ai(`${task}\n${CV_RULES}\nCANDIDATE:\n${src}`,{json:false});const h=r.text.replace(/```(html)?/g,'');$('cvOut').innerHTML=h;LS.cvHtml=h;$('cvMsg').textContent='Done. Edit if needed, then Download PDF.'}catch(e){$('cvMsg').textContent=e.message}}
+$('tailor').onclick=()=>makeCV('tailor');$('polish').onclick=()=>makeCV('polish');
+$('cover').onclick=async()=>{$('cvMsg').textContent='Writing...';try{const r=await ai(`Write a short, formal application email (Subject line + body, under 180 words) for this job, using only true facts from the candidate. List attachments. JOB:\n${$('jd').value}\nCANDIDATE:\n${$('cvText').value}\n${JSON.stringify(PROFILE)}`,{json:false});
+ $('cvOut').innerHTML='<pre style="white-space:pre-wrap;font-family:inherit">'+esc(r.text)+'</pre>';$('cvMsg').textContent='Done'}catch(e){$('cvMsg').textContent=e.message}};
+$('cvOut').oninput=()=>LS.cvHtml=$('cvOut').innerHTML;
+$('cvPdf').onclick=()=>html2pdf().set({margin:[10,12],filename:`CV_${(PROFILE.name||'me').replace(/\W+/g,'_')}.pdf`,html2canvas:{scale:2},jsPDF:{format:'a4'}}).from($('cvOut')).save();
+window.tailorFor=j=>{show('cv');$('jd').value=`${j.post||j.title}\n${j.org||''}\nQualification: ${j.qualification||''}\n${j.reason||''}\nNotice: ${j.link}`};
+
+/* ---------- form filler ---------- */
+let fBytes=null,fDoc=null,fPage=1,stamps=[],sigBytes=null;
+function flat(o,p='',out={}){for(const[k,v]of Object.entries(o||{})){const key=p?p+'.'+k:k;if(v&&typeof v==='object')flat(v,key,out);else out[key]=String(v)}return out}
+function fillValSelect(){const f=flat(PROFILE);$('fVal').innerHTML='<option value="">- pick a value -</option>'+Object.entries(f).map(([k,v])=>`<option value="${esc(v)}">${esc(k)}: ${esc(v).slice(0,40)}</option>`).join('')}
+$('sigFile').onchange=async e=>{sigBytes={b:new Uint8Array(await e.target.files[0].arrayBuffer()),t:e.target.files[0].type}};
+$('fFile').onchange=async e=>{fBytes=new Uint8Array(await e.target.files[0].arrayBuffer());fDoc=await pdfjsLib.getDocument({data:fBytes.slice()}).promise;fPage=1;stamps=[];render()};
+async function render(){if(!fDoc)return;const pg=await fDoc.getPage(fPage),vp=pg.getViewport({scale:1.4}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+ await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;const st=$('pdfStage');st.innerHTML='';st.appendChild(cv);$('fPg').textContent=fPage+'/'+fDoc.numPages;
+ stamps.filter(s=>s.page===fPage).forEach(drawStamp);
+ cv.onclick=ev=>{const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/1.4,y=(ev.clientY-r.top)/1.4;
+  if($('fSign').checked){if(!sigBytes){$('fMsg').textContent='Choose signature image first';return}stamps.push({page:fPage,x,y,sig:true,w:110,h:45})}
+  else{const t=$('fFree').value||$('fVal').value;if(!t){$('fMsg').textContent='Pick a value or type text first';return}stamps.push({page:fPage,x,y,text:t,size:10})}
+  render()}}
+function drawStamp(s){const d=document.createElement('div');d.className='stamp';d.style.left=s.x*1.4+'px';d.style.top=(s.y*1.4-12)+'px';d.textContent=s.sig?'[signature]':s.text;d.title='Double-click to delete, drag to move';
+ d.ondblclick=()=>{stamps.splice(stamps.indexOf(s),1);render()};
+ d.onmousedown=e=>{e.preventDefault();const sx=e.clientX,sy=e.clientY,ox=s.x,oy=s.y;document.onmousemove=m=>{s.x=ox+(m.clientX-sx)/1.4;s.y=oy+(m.clientY-sy)/1.4;d.style.left=s.x*1.4+'px';d.style.top=(s.y*1.4-12)+'px'};document.onmouseup=()=>document.onmousemove=null};
+ $('pdfStage').appendChild(d)}
+$('fPrev').onclick=()=>{if(fPage>1){fPage--;render()}};$('fNext').onclick=()=>{if(fDoc&&fPage<fDoc.numPages){fPage++;render()}};
+$('fAuto').onclick=async()=>{if(!fBytes){$('fMsg').textContent='Upload a PDF first';return}
+ const doc=await PDFLib.PDFDocument.load(fBytes,{ignoreEncryption:true});const fields=doc.getForm().getFields();const prof=flat(PROFILE);
+ if(fields.length){const names=fields.map(f=>f.getName());$('fMsg').textContent='Matching '+names.length+' fields with AI...';
+  try{const r=await ai(`Map these PDF form field names to values from the profile. Reply ONLY JSON object {fieldName: value}. Leave out fields you cannot fill truthfully. Fields: ${JSON.stringify(names)} Profile: ${JSON.stringify(prof)}`);
+   const form=doc.getForm();let n=0;for(const[k,v]of Object.entries(r.data||{})){try{const f=form.getField(k);if(f.setText){f.setText(String(v));n++}else if(f.check&&/yes|true|1/i.test(v)){f.check();n++}}catch{}}
+   fBytes=await doc.save();fDoc=await pdfjsLib.getDocument({data:fBytes.slice()}).promise;render();$('fMsg').textContent=`Filled ${n} fields. Check, place signature, then download.`}catch(e){$('fMsg').textContent=e.message}}
+ else{$('fMsg').textContent='Flat PDF: reading labels with AI...';try{const tc=await (await fDoc.getPage(fPage)).getTextContent();const labels=tc.items.map(i=>i.str).join(' | ').slice(0,6000);
+   const r=await ai(`This is the text of an application form page: ${labels}\nFor each blank the form asks, give the value from this profile. Reply ONLY JSON array of {label, value}. Skip what the profile does not have. Profile: ${JSON.stringify(prof)}`);
+   const opts=(r.data||[]).map(x=>`<option value="${esc(x.value)}">${esc(x.label)}: ${esc(x.value).slice(0,40)}</option>`).join('');
+   $('fVal').innerHTML='<option value="">- AI suggestions: pick, then click on the page -</option>'+opts;$('fMsg').textContent=(r.data||[]).length+' suggestions ready in the dropdown. Pick one, click where it goes.'}catch(e){$('fMsg').textContent='No text layer (scanned). Pick values from the dropdown and click to place.';fillValSelect()}}};
+$('fSave').onclick=async()=>{if(!fBytes)return;const doc=await PDFLib.PDFDocument.load(fBytes,{ignoreEncryption:true});const font=await doc.embedFont(PDFLib.StandardFonts.Helvetica);const pages=doc.getPages();
+ let img=null;if(sigBytes)img=sigBytes.t.includes('png')?await doc.embedPng(sigBytes.b):await doc.embedJpg(sigBytes.b);
+ for(const s of stamps){const p=pages[s.page-1],H=p.getHeight();if(s.sig&&img)p.drawImage(img,{x:s.x,y:H-s.y-s.h+10,width:s.w,height:s.h});else p.drawText(s.text,{x:s.x,y:H-s.y,size:s.size,font})}
+ try{doc.getForm().flatten()}catch{}
+ const blob=new Blob([await doc.save()],{type:'application/pdf'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='filled_form.pdf';a.click()};
+
+/* ---------- tracker ---------- */
+const getT=()=>JSON.parse(LS.tracker||'[]');
+window.track=j=>{const t=getT();if(!t.find(x=>x.id===j.id))t.push({id:j.id||Date.now()+'',post:j.post||j.title,org:j.org,last_date:j.last_date,link:j.link,status:'Applied',note:''});LS.tracker=JSON.stringify(t);alert('Added to Applied')};
+function renderTracker(){const t=getT();$('ttb').innerHTML=t.map((x,i)=>`<tr><td><b>${esc(x.post)}</b><br><span class=muted>${esc(x.org)}</span></td><td>${esc(x.last_date)}</td>
+ <td><select onchange="upT(${i},'status',this.value)">${['Applied','Shortlisted','Interview','Selected','Rejected'].map(s=>`<option ${s===x.status?'selected':''}>${s}</option>`).join('')}</select></td>
+ <td><input value="${esc(x.note)}" onchange="upT(${i},'note',this.value)"></td><td><a href="${esc(x.link)}" target=_blank>Notice</a> <a href="#" onclick="delT(${i});return false">Remove</a></td></tr>`).join('')||'<tr><td colspan=5 class=muted>Nothing yet</td></tr>'}
+window.upT=(i,k,v)=>{const t=getT();t[i][k]=v;LS.tracker=JSON.stringify(t)};window.delT=i=>{const t=getT();t.splice(i,1);LS.tracker=JSON.stringify(t);renderTracker()};
+
+loadProfile();loadJobs();
+</script>
+</body>
+</html>
